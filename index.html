@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ff7a4d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Leonida">
+<title>Leonida al 100%</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="vendor/MarkerCluster.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="login" class="login" hidden>
+  <form id="lform" autocomplete="on">
+    <h1>Leonida al 100%</h1>
+    <p>Entra con tu móvil y tu PIN. Cada uno con su cuenta.</p>
+    <label class="field">Móvil<input id="lmovil" type="tel" inputmode="tel" autocomplete="tel" required></label>
+    <label class="field">PIN<input id="lpin" type="password" inputmode="numeric" autocomplete="current-password" required></label>
+    <button class="big" type="submit">Entrar</button>
+    <p class="err" id="lerr" role="alert"></p>
+  </form>
+</div>
+
+<div id="app" hidden>
+<header>
+  <svg class="palm" viewBox="0 0 260 220" aria-hidden="true">
+    <defs><mask id="mk"><rect width="260" height="220" fill="#fff"/><g fill="#000"><rect y="150" width="260" height="6"/><rect y="168" width="260" height="8"/><rect y="188" width="260" height="11"/><rect y="210" width="260" height="10"/></g></mask></defs>
+    <circle cx="110" cy="200" r="95" fill="#ffe08a" mask="url(#mk)" opacity=".85"/>
+    <g fill="#2a0b12"><path d="M200 220C198 170 192 125 182 88l6-2c11 38 18 84 20 134Z"/>
+    <path d="M185 88c-28-18-58-16-74 0 24-6 46-2 72 6ZM185 88c-8-28-28-44-52-46 20 11 36 26 47 50ZM185 88c18-26 46-33 70-24-24 0-44 9-65 28ZM185 88c30-6 54 7 65 28-20-15-41-21-63-23ZM185 88c-2-30 11-52 31-59-13 18-20 37-26 61Z"/></g>
+  </svg>
+  <div class="wrap">
+    <div class="top"><h1>Leonida al 100%</h1><div class="who" id="who"></div></div>
+    <p class="tag">Iván y Adri, cada uno con su partida.</p>
+    <div class="players" id="players"></div>
+  </div>
+</header>
+<div class="sea"></div>
+<nav><div class="scroll" id="nav"></div></nav>
+<div class="tools wrap" id="tools">
+  <input type="search" id="q" placeholder="Buscar en todo: banco, cromo, misión…" aria-label="Buscar">
+  <label class="tg"><input type="checkbox" id="hide"> Ocultar lo hecho</label>
+  <span class="sync" id="sync"></span>
+</div>
+<section id="mapview" class="wrap" hidden>
+  <div class="mapwrap" id="mapwrap">
+    <div class="mtop">
+      <div class="msearch"><input type="search" id="mq" placeholder="Buscar en el mapa: banco, zona, tesoro…" aria-label="Buscar en el mapa" autocomplete="off"><div class="mres" id="mres" hidden></div></div>
+      <div class="mbar" id="mbar"></div>
+    </div>
+    <div id="map" role="application" aria-label="Mapa de Leonida"></div>
+    <div class="mbtns">
+      <button id="mfull" aria-label="Pantalla completa" title="Pantalla completa"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <button id="mhome" aria-label="Ver todo Leonida" title="Ver todo Leonida"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg></button>
+    </div>
+    <div class="cross" id="cross" hidden><span></span></div>
+    <div class="sheet" id="sheet" hidden></div>
+  </div>
+  <p class="mhelp" id="mcount"></p>
+  <p class="mhelp"><button class="mapb" id="mexp" hidden>Copiar las posiciones que habéis fijado (para compartirlas con la comunidad)</button></p>
+  <p class="attr">Posiciones: <a href="https://github.com/fbritoferreira/gta6">Open GTA 6 Map</a> (fbritoferreira y colaboradores, CC BY 4.0; adaptadas: coordenadas convertidas, categorías traducidas y emparejadas con las listas). Mapa base y nombres de zonas: <a href="https://gtadb.org">gtadb.org</a> y colaboradores, <a href="https://creativecommons.org/licenses/by/4.0/deed.es">CC BY 4.0</a>. Mapas de la comunidad, no oficiales de Rockstar.</p>
+</section>
+<main class="wrap" id="view"><p class="empty">Cargando…</p></main>
+<footer><div class="wrap">
+  <p>Listas recopiladas de guías publicadas del 18 al 21 de noviembre de 2026 (PowerPyx, AlcastHQ, GTABase, Push Square, GameSpot, TrofeosPSN, Vandal y otras). Algunos nombres en español son traducciones de guía, no del juego.</p>
+  <p>Otros mapas: <a href="https://www.ign.com/maps/gta-6/leonida">IGN</a> · <a href="https://www.gtabase.com/gta-6/map/">GTABase</a> · <a href="https://map.gtadb.org">gtadb</a></p>
+</div></footer>
+</div>
+<div class="lb" id="lb" hidden role="dialog" aria-modal="true" aria-label="Foto"><button class="lbx" aria-label="Cerrar">×</button><img id="lbi" alt=""><p id="lbt"></p></div>
+<div class="intro" id="intro" hidden role="dialog" aria-modal="true" aria-labelledby="introt">
+  <div class="icard">
+    <h2 id="introt">Hola, <span id="introname"></span></h2>
+    <ol>
+      <li><b>Marca lo que vas haciendo.</b> Toca el cuadrado de cada cosa; los contadores tienen + y −. El 100% se calcula solo.</li>
+      <li><b>Usa el mapa.</b> Toca un icono para ver qué es y marcarlo. Si un sitio no está bien puesto, «Ajustar posición» y queda guardado para los dos.</li>
+      <li><b>Cada uno, su partida.</b> Tú marcas la tuya; la de tu hermano la ves y ves sus últimos avances, pero no la tocas.</li>
+    </ol>
+    <button class="big" id="introok">Empezar</button>
+  </div>
+</div>
+<div class="toast" id="toast"><span id="tmsg"></span><button id="undo">Deshacer</button></div>
+<script src="config.js"></script>
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/leaflet.markercluster.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+# Cada día descarga los datos nuevos del mapa abierto de la comunidad,
+# regenera la app y publica los cambios. También se puede lanzar a mano
+# desde la pestaña Actions → «Actualizar mapa» → Run workflow.
+name: Actualizar mapa
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: actualizar-mapa
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Guardar cuántas posiciones exactas hay ahora
+        run: python -c "import json; p=json.load(open('places.json')); print(sum(1 for v in p.values() if v[2] in 'oe'))" > /tmp/antes.txt
+      - name: Descargar datos del Open GTA 6 Map (CC BY 4.0)
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/fbritoferreira/gta6/HEAD/public/data/locations.json -o /tmp/locations.json
+          python -c "import json; d=json.load(open('/tmp/locations.json')); assert isinstance(d, list) and len(d) > 2500, len(d)"
+          cp /tmp/locations.json herramientas/openmap/locations.json
+      - name: Descargar lugares de gtadb.org (CC BY 4.0)
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/rolux/gtadb.org herramientas/gtadb
+          git -C herramientas/gtadb sparse-checkout set map/data/6
+      - name: Regenerar datos de la app
+        working-directory: herramientas
+        env:
+          WEB_DIR: '..'
+        run: |
+          python generar_datos.py
+          python generar_posiciones.py
+      - name: Comprobar que todo está bien antes de publicar
+        run: |
+          python - <<'PY'
+          import json
+          d = json.load(open('data.json')); p = json.load(open('places.json')); poi = json.load(open('pois.json'))
+          items = sum(len(g['items']) for s in d['sections'] for g in s['groups'])
+          exact = sum(1 for v in p.values() if v[2] == 'o')
+          print('elementos', items, 'posiciones', len(p), 'de la comunidad', exact, 'servicios', len(poi['poi']))
+          antes = int(open('/tmp/antes.txt').read())
+          ahora = sum(1 for v in p.values() if v[2] in 'oe')
+          print('posiciones exactas antes', antes, 'ahora', ahora)
+          assert items > 2000 and exact > 1500 and len(d['req'][0]['reqs']) == 12
+          assert ahora >= antes * 0.97, 'Se perderían posiciones exactas: no se publica'
+          PY
+      - name: Publicar si hay cambios
+        run: |
+          rm -rf herramientas/gtadb
+          if [ -z "$(git status --porcelain)" ]; then echo "Sin cambios"; exit 0; fi
+          sed -i -E "s/const CACHE = 'leonida-[^']*'/const CACHE = 'leonida-$(date +%Y%m%d)'/" sw.js
+          git config user.name "Leonida bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -m "Actualizar mapa con datos de la comunidad ($(date +%Y-%m-%d))"
+          git push
