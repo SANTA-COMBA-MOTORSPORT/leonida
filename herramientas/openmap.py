@@ -48,6 +48,9 @@ def kind(k, t=None):
 AREA_ES = {None: '', 'None': ''}
 
 
+# fotos revisadas a mano: «malas» = de noche, tapadas por una persona o sin el coche a la vista; «estudio» = foto limpia del vehículo
+REV = json.load(open(os.path.join(HERE, 'fotos_revisadas.json'))) if os.path.exists(os.path.join(HERE, 'fotos_revisadas.json')) else {'malas': [], 'estudio': []}
+MALAS, ESTUDIO, SITIO = set(REV['malas']), set(REV['estudio']), set(REV.get('sitio', []))
 ZONAS = [(n, v[0], v[1]) for n, v in json.load(open(os.path.join(HERE, 'zonas.json'))).items()]
 
 
@@ -190,7 +193,8 @@ def integrate(sections, reqs, it, grp):
         for u in us:
             i = it(oid(u), name(u) if name else u['name'], sub(u) if sub else where(u))
             f = re.sub(r'^screenshots/', '', u.get('screenshot') or '')
-            if re.fullmatch(r'[\w.-]+\.(webp|jpe?g|png)', f, re.I): i['img'] = f
+            if re.fullmatch(r'[\w.-]+\.(webp|jpe?g|png)', f, re.I) and f not in MALAS: i['img'] = f
+            if i.get('img') in SITIO: i['fs'] = 1  # captura en el sitio (sirve para encontrarlo), no foto de estudio
             items.append(i); place(i['i'], u)
         g = grp(gid, f"{title} ({len(items)})", items, note)
         if cl: g['cl'] = 1
@@ -446,13 +450,13 @@ def integrate(sections, reqs, it, grp):
     def model(n):
         ms = models(n); return ms[0] if ms else None
     donors = {}
-    for i in sorted(allv, key=lambda i: (len(i['n']), i['n'])):
+    for i in sorted(allv, key=lambda i: (i.get('img') not in ESTUDIO, len(i['n']), i['n'])):  # mejor una foto de estudio
         if i.get('img'):
             m = model(i['n'])
             if m and m not in donors: donors[m] = i
     for i in allv:
         if not i.get('img'):
-            byname = {x['n']: x for x in allv if x.get('img')}
+            byname = {x['n']: x for x in allv if x.get('img') in ESTUDIO}
             d = byname.get({'Annis Drifter Elegy': 'Annis Elegy (Drift)'}.get(i['n'], '')) or next((donors[m] for m in models(i['n']) if m in donors), None)
             if d: i['img2'] = d['img']; i['img2n'] = d['n']
     return POS, POI, svc, ALT

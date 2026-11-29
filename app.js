@@ -20,7 +20,7 @@ const gimg = n => 'https://www.google.com/search?tbm=isch&q=' + encodeURICompone
 function showPhoto(id) {
   const it = IT[id], u = imgUrl(it); if (!u) return;
   $('#lbi').src = u; $('#lbi').alt = it.n; $('#lb').dataset.id = id;
-  $('#lbt').innerHTML = `<b>${esc(it.n)}</b>${it.s ? ' · ' + esc(it.s) : ''}${imgAlt(it) ? `<br><span class="altn">Foto de otra versión del mismo modelo: ${esc(it.img2n || '')}</span>` : ''}<br><small>Foto: Open GTA 6 Map (CC BY 4.0) · <a href="${gimg(it.n)}" target="_blank" rel="noopener">Más fotos ↗</a> · <button class="lnkb" data-bad>No es este coche</button></small>`;
+  $('#lbt').innerHTML = `<b>${esc(it.n)}</b>${it.s ? ' · ' + esc(it.s) : ''}${imgAlt(it) ? `<br><span class="altn">Foto de otra versión del mismo modelo: ${esc(it.img2n || '')}</span>` : it.fs ? '<br><span class="altn">Captura del sitio donde está</span>' : ''}<br><small>Foto: Open GTA 6 Map (CC BY 4.0) · <a href="${gimg(it.n)}" target="_blank" rel="noopener">Más fotos ↗</a> · <button class="lnkb" data-bad>No es este coche</button></small>`;
   $('#lb').hidden = false;
 }
 function closePhoto() { $('#lb').hidden = true; $('#lbi').removeAttribute('src'); }
@@ -285,11 +285,11 @@ const CCATS = [
   { g: 'wyman_g', t: 'Piezas para restaurar', k: 'pieza', d: 'Piezas de los coches de Wyman' },
 ];
 let ccat = LS.get('ccat', 'veh_4x4_g'), cmore = 40;
-const phr = it => !imgFile(it) ? 0 : imgAlt(it) ? 1 : 2;
+const phr = it => !imgFile(it) ? 0 : imgAlt(it) ? 1 : it.fs ? 2 : 3;
 function carCard(it) {
   const d = done(active, it), ps = pos(it.i), u = imgUrl(it), ed = canEdit(active);
   return `<div class="car ${d ? 'done' : ''}" data-i="${it.i}">
-  ${u ? `<button class="ph" data-a="foto" aria-label="Ver foto de ${esc(it.n)}"><img src="${esc(u)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('nf')">${imgAlt(it) ? '<span class="alt">Otra versión</span>' : ''}</button>` : `<a class="ph nf" href="${gimg(it.n)}" target="_blank" rel="noopener"><span>Sin foto aquí<br><b>Buscar fotos ↗</b></span></a>`}
+  ${u ? `<button class="ph" data-a="foto" aria-label="Ver foto de ${esc(it.n)}"><img src="${esc(u)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('nf')">${imgAlt(it) ? '<span class="alt">Otra versión</span>' : it.fs ? '<span class="alt">Foto del sitio</span>' : ''}</button>` : `<a class="ph nf" href="${gimg(it.n)}" target="_blank" rel="noopener"><span>Sin foto aquí<br><b>Buscar fotos ↗</b></span></a>`}
   <div class="cb"><div class="nm">${esc(it.n)}</div>${it.s ? `<div class="meta">${esc(it.s)}</div>` : ''}
   <div class="ca"><button class="ck2" data-a="t" aria-pressed="${d}" ${ed ? '' : 'disabled'}>${d ? '✓ Lo tengo' : 'Marcar'}</button>${ps ? `<button class="mapb" data-a="ver">Dónde está</button>` : ''}</div></div></div>`;
 }
