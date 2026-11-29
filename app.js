@@ -11,11 +11,16 @@ const IGN = 'https://www.ign.com/maps/gta-6/leonida';
 const MAPSEC = new Set(['golpes', 'coleccionables', 'extranos', 'actividades', 'descubrimiento', 'lugares']);
 const canPlace = it => !it.m && MAPSEC.has(ITSEC[it.i]) && !/^(vh\d|an\d|tuner_g)/.test(ITGRP[it.i] || '');
 const IMGB = 'https://raw.githubusercontent.com/fbritoferreira/gta6/HEAD/public/screenshots/';
-const imgUrl = it => it && typeof it.img === 'string' && /^[\w.-]+\.(webp|jpe?g|png)$/i.test(it.img) ? IMGB + encodeURIComponent(it.img) : '';
+let BADIMG = null; const bad = () => BADIMG || (BADIMG = new Set(LS.get('badimg2', [])));
+const okImg = f => typeof f === 'string' && /^[\w.-]+\.(webp|jpe?g|png)$/i.test(f) ;
+const imgFile = it => !it || bad().has(it.i) ? '' : okImg(it.img) ? it.img : okImg(it.img2) ? it.img2 : '';
+const imgAlt = it => !!imgFile(it) && !okImg(it.img) && okImg(it.img2); // foto prestada de otra versión del mismo modelo
+const imgUrl = it => imgFile(it) ? IMGB + encodeURIComponent(imgFile(it)) : '';
 const gimg = n => 'https://www.google.com/search?tbm=isch&q=' + encodeURIComponent('GTA 6 ' + n);
 function showPhoto(id) {
   const it = IT[id], u = imgUrl(it); if (!u) return;
-  $('#lbi').src = u; $('#lbi').alt = it.n; $('#lbt').innerHTML = `<b>${esc(it.n)}</b>${it.s ? ' · ' + esc(it.s) : ''}<br><small>Foto: Open GTA 6 Map (CC BY 4.0) · <a href="${gimg(it.n)}" target="_blank" rel="noopener">Más fotos ↗</a></small>`;
+  $('#lbi').src = u; $('#lbi').alt = it.n; $('#lb').dataset.id = id;
+  $('#lbt').innerHTML = `<b>${esc(it.n)}</b>${it.s ? ' · ' + esc(it.s) : ''}${imgAlt(it) ? `<br><span class="altn">Foto de otra versión del mismo modelo: ${esc(it.img2n || '')}</span>` : ''}<br><small>Foto: Open GTA 6 Map (CC BY 4.0) · <a href="${gimg(it.n)}" target="_blank" rel="noopener">Más fotos ↗</a> · <button class="lnkb" data-bad>No es este coche</button></small>`;
   $('#lb').hidden = false;
 }
 function closePhoto() { $('#lb').hidden = true; $('#lbi').removeAttribute('src'); }
@@ -280,17 +285,18 @@ const CCATS = [
   { g: 'wyman_g', t: 'Piezas para restaurar', k: 'pieza', d: 'Piezas de los coches de Wyman' },
 ];
 let ccat = LS.get('ccat', 'veh_4x4_g'), cmore = 40;
+const phr = it => !imgFile(it) ? 0 : imgAlt(it) ? 1 : 2;
 function carCard(it) {
   const d = done(active, it), ps = pos(it.i), u = imgUrl(it), ed = canEdit(active);
   return `<div class="car ${d ? 'done' : ''}" data-i="${it.i}">
-  ${u ? `<button class="ph" data-a="foto" aria-label="Ver foto de ${esc(it.n)}"><img src="${esc(u)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('nf')"></button>` : `<a class="ph nf" href="${gimg(it.n)}" target="_blank" rel="noopener"><span>Sin foto aquí<br><b>Buscar fotos ↗</b></span></a>`}
+  ${u ? `<button class="ph" data-a="foto" aria-label="Ver foto de ${esc(it.n)}"><img src="${esc(u)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('nf')">${imgAlt(it) ? '<span class="alt">Otra versión</span>' : ''}</button>` : `<a class="ph nf" href="${gimg(it.n)}" target="_blank" rel="noopener"><span>Sin foto aquí<br><b>Buscar fotos ↗</b></span></a>`}
   <div class="cb"><div class="nm">${esc(it.n)}</div>${it.s ? `<div class="meta">${esc(it.s)}</div>` : ''}
   <div class="ca"><button class="ck2" data-a="t" aria-pressed="${d}" ${ed ? '' : 'disabled'}>${d ? '✓ Lo tengo' : 'Marcar'}</button>${ps ? `<button class="mapb" data-a="ver">Dónde está</button>` : ''}</div></div></div>`;
 }
 function viewCoches() {
   if (!CCATS.some(c => c.g === ccat && GR[c.g])) ccat = CCATS.find(c => GR[c.g]).g;
   const cur = CCATS.find(c => c.g === ccat), g = GR[ccat];
-  const list = g.items.filter(it => !hide || !done(active, it)).sort((a, b) => (!!imgUrl(b) - !!imgUrl(a)) || a.n.localeCompare(b.n));
+  const list = g.items.filter(it => !hide || !done(active, it)).sort((a, b) => (phr(b) - phr(a)) || a.n.localeCompare(b.n));
   const tabs = CCATS.filter(c => GR[c.g]).map(c => { const gg = GR[c.g], k = c.k && CATS.find(x => x.k === c.k);
     return `<button class="cc" data-a="ccat" data-g="${c.g}" aria-pressed="${c.g === ccat}"><span class="mk two" style="--k:${k ? k.c : '#495057'}">${k ? k.l : 'K'}</span><b>${c.t}</b><small>${gdone(active, gg)}/${gg.items.length} · ${c.d}</small></button>`; }).join('');
   return `<h2>Coches</h2>${roNote()}<div class="ccats">${tabs}</div>
@@ -464,7 +470,7 @@ function openSheet(id) {
     ${it.m ? (ed ? counter(it, true) : '') : ''}
     <div class="acts">${ed && !it.m ? `<button class="pri" data-s="t">${d ? 'Desmarcar' : 'Marcar como hecho'}</button>` : ''}
     <button data-s="fix">${ps && ps.p === 'u' ? 'Mover posición' : 'Ajustar posición'}</button>${ps && ps.p === 'u' ? '<button data-s="del">Quitar mi posición</button>' : ''}<button data-s="list">Ver en la lista</button></div>
-    ${imgUrl(it) ? `<button class="foto" data-s="foto" aria-label="Ampliar foto"><img src="${esc(imgUrl(it))}" alt="${esc(it.n)}" loading="lazy" onerror="this.parentNode.hidden=true"></button>` : ''}
+    ${imgUrl(it) ? `<button class="foto" data-s="foto" aria-label="Ampliar foto"><img src="${esc(imgUrl(it))}" alt="${esc(it.n)}" loading="lazy" onerror="this.parentNode.hidden=true">${imgAlt(it) ? '<span class="alt">Foto de otra versión del mismo modelo</span>' : ''}</button>` : ''}
     <div class="ext"><a href="${gimg(it.n)}" target="_blank" rel="noopener">Fotos en Google ↗</a><a href="${IGN}" target="_blank" rel="noopener">Ver en IGN ↗</a><a href="${MAPL[ITGRP[id]] || 'https://www.gtabase.com/gta-6/map/'}" target="_blank" rel="noopener">Ver en GTABase ↗</a><span>Busca «${esc(it.n)}» en su buscador</span>${ps && ps.p === 'u' ? '<button class="lnk" data-s="exp">Copiar las posiciones que habéis fijado ↗</button>' : ''}</div>
     ${ed ? '' : `<p class="meta" style="margin:8px 0 0">Estás viendo la partida de ${me.n}.</p>`}`;
   $('#sheet').dataset.id = id; $('#sheet').hidden = false;
@@ -552,7 +558,10 @@ async function exportPins() {
   catch (e) { toast('No se pudo copiar en este navegador', true); }
 }
 $('#mexp').addEventListener('click', exportPins);
-$('#lb').addEventListener('click', e => { if (!e.target.closest('a')) closePhoto(); });
+$('#lb').addEventListener('click', e => {
+  if (e.target.closest('[data-bad]')) { const i = $('#lb').dataset.id; if (i) { bad().add(i); LS.set('badimg2', [...bad()]); } closePhoto(); stale = true; render(); toast('Foto quitada (en este móvil). Te dejo el enlace para buscar fotos.', true); return; }
+  if (!e.target.closest('a')) closePhoto();
+});
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#lb').hidden) closePhoto(); });
 
 window.addEventListener('error', e => { try { sync('Algo ha fallado: ' + (e.message || 'error') + '. Recarga la página.', true); } catch (_) {} });

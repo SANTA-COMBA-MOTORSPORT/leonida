@@ -54,7 +54,7 @@ jobs:
           gids = {g['id'] for s in d['sections'] for g in s['groups']}
           assert len(ids) == len(IDS), 'Hay ids repetidos'
           assert all(re.fullmatch(r'[A-Za-z0-9_]{1,32}', i) for i in ids), 'Hay ids que la hoja rechazaría'
-          assert all(re.fullmatch(r'[\w.-]+\.(webp|jpe?g|png)', i['img'], re.I) for i in its if 'img' in i), 'Nombre de foto raro'
+          assert all(re.fullmatch(r'[\w.-]+\.(webp|jpe?g|png)', i[f], re.I) for i in its for f in ('img', 'img2') if f in i), 'Nombre de foto raro'
           assert all(i['lk'] in IDS for i in its if 'lk' in i), 'Contador enlazado que no existe'
           for b in d['req']:
               for r in b['reqs']:

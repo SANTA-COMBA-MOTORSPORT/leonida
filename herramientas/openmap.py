@@ -231,8 +231,8 @@ def integrate(sections, reqs, it, grp):
     def is_race(u):
         return vset(u) in ('Stock Car', 'Street Racer', 'Race Bikes', 'Demolition Derby', 'DriveShaft Famous') or \
             re.search(r'racing|raceway|race car|rally|speedway|derby|track[- ]ready|track racing|track livery|dirt track', vtxt(u), re.I) is not None
-    OFF = r'off.?road|4x4|lifted|monster truck|mudder|all.terrain|buggy|big wheels|large tires|\b(rancher|bison|sandking|kamacho|mesa|rebel|caracara|verus|hellion|walton|yosemite|terminus|liberator|reclaimer|dubsta|mammoth patriot|patriot \'92|bf injection|dune|blazer|outlaw|winky|crusader|riata|everon|brawler|trophy truck|sandstorm|marshall|boomazoom)\b'
-    NOCAR = r'airboat|boat|sea sparrow|squalo|jet ?ski|seashark|plane|heli|phantom|bobber|fcr|sanchez|manchez|esskey|bati|double-t|alvino|enduro|hakuchou|daemon|faggio|pcj|ruffian|akuma|hexer|chopper|scooter|bmx|bicycle|bike|caddy'
+    OFF = r'off.?road|4x4|lifted|monster truck|mudder|all.terrain|buggy|big wheels|large tires|\b(rancher|bison|sandking|kamacho|mesa|rebel|caracara|verus|hellion|walton|yosemite|terminus|liberator|reclaimer|dubsta|mammoth patriot|patriot \'92|bf injection|dune|blazer|outlaw|winky|crusader|riata|everon|brawler|trophy truck|sandstorm|marshall)\b'
+    NOCAR = r'boomazoom|airboat|boat|sea sparrow|squalo|jet ?ski|seashark|plane|heli|phantom|bobber|fcr|sanchez|manchez|esskey|bati|double-t|alvino|enduro|hakuchou|daemon|faggio|pcj|ruffian|akuma|hexer|chopper|scooter|bmx|bicycle|bike|caddy'
     def is_off(u):
         if re.search(NOCAR, u['name'], re.I): return False
         return vset(u) in ('All-Terrain', 'Mudder') or re.search(OFF, vtxt(u), re.I) is not None
@@ -432,4 +432,26 @@ def integrate(sections, reqs, it, grp):
         if u['kind'] in svc and u['id'] not in used:
             x, y = gxy(u)
             POI.append([u['kind'], TES.get(u['type'], u['type']), u['name'], x, y, where(u)])
+    # ---- Fotos de otra versión del mismo modelo para los coches que no tienen la suya
+    vg = [g for g in S['descubrimiento']['groups'] if re.match(r'(veh_|vh\d|especiales_g|tuner_g)', g['id'])] + [g for g in S['golpes']['groups'] if g['id'] == 'pedidos_g']
+    allv = [i for g in vg for i in g['items']]
+    brands = {norm(i['n']).split()[0] for g in vg if re.match(r'vh\d', g['id']) for i in g['items'] if norm(i['n'])}
+    def core(n):
+        w = [t for t in norm(re.sub(r'\(.*?\)', '', n)).split() if not re.fullmatch(r'\d{2}|19\d\d', t)]
+        return ' '.join(w[1:] if w and w[0] in brands else w)
+    vocab = sorted({core(i['n']) for g in vg if re.match(r'(vh\d|tuner_g)', g['id']) for i in g['items']} - {''}, key=len, reverse=True)
+    def model(n):
+        c = ' ' + core(n) + ' '  # sin la marca: «Emperor Sultan» no debe casar con el modelo «Emperor» de Albany
+        for m in vocab:
+            if len(m) >= 3 and ' ' + m + ' ' in c: return m
+        return None
+    donors = {}
+    for i in sorted(allv, key=lambda i: (len(i['n']), i['n'])):
+        if i.get('img'):
+            m = model(i['n'])
+            if m and m not in donors: donors[m] = i
+    for i in allv:
+        if not i.get('img'):
+            m = model(i['n']); d = donors.get(m)
+            if d: i['img2'] = d['img']; i['img2n'] = d['n']
     return POS, POI, svc, ALT
