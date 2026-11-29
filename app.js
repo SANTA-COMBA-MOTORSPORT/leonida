@@ -81,6 +81,9 @@ let pend = LS.get('pend', {}), pinPend = LS.get('pinpend', {});
 if (DEMO) { V = LS.get('demo', V); PINES = LS.get('demopins', {}); ses = { token: 'demo', yo: { nombre: 'Iván', jugador: 'ivan', rol: 'jugador' } }; }
 
 const yo = () => ses && ses.yo;
+const normJ = j => String(j || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+function fixYo(y) { if (y) { y.jugador = normJ(y.jugador); y.rol = normJ(y.rol); } return y; }
+const PLOK = y => !!(y && PL.some(p => p.id === y.jugador));
 const mine = () => (yo() && yo().jugador) || 'ivan';
 const canEdit = p => DEMO ? p === active : (yo() && (yo().jugador === p || (yo().rol === 'admin' && editOther)));
 const other = () => active === 'ivan' ? 'adri' : 'ivan';
@@ -124,6 +127,7 @@ async function cargar() {
   if (DEMO) return;
   try {
     const j = await api('estado');
+    fixYo(j.yo); if (!PLOK(j.yo)) { logout('En la hoja, en «Usuarios», la columna jugador tiene que poner ivan o adri.'); return; }
     ses.yo = j.yo; LS.set('ses', ses);
     const prog = { ivan: {}, adri: {} };
     for (const p of PL) for (const [k, v] of Object.entries(j.progreso[p.id] || {})) if (IT[k]) prog[p.id][k] = Number(v) || 0;
@@ -520,6 +524,7 @@ $('#mexp').addEventListener('click', exportPins);
 $('#lb').addEventListener('click', e => { if (!e.target.closest('a')) closePhoto(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#lb').hidden) closePhoto(); });
 
+window.addEventListener('error', e => { try { sync('Algo ha fallado: ' + (e.message || 'error') + '. Recarga la página.', true); } catch (_) {} });
 window.addEventListener('online', () => { if (Object.keys(pend).length || Object.keys(pinPend).length) { retryMs = 0; flush(); } });
 
 /* ---------- Eventos ---------- */
@@ -585,6 +590,8 @@ $('#lform').addEventListener('submit', async e => {
     const j = await api('login', { movil: $('#lmovil').value, pin: $('#lpin').value });
     if (LS.get('pendowner', j.yo.jugador) !== j.yo.jugador && j.yo.rol !== 'admin') { pend = {}; pinPend = {}; LS.set('pend', pend); LS.set('pinpend', pinPend); LS.del('cache'); }
     LS.set('pendowner', j.yo.jugador);
+    fixYo(j.yo);
+    if (!PLOK(j.yo)) { $('#lerr').textContent = `En la hoja, en «Usuarios», la columna jugador tiene que poner ivan o adri (ahora pone «${j.yo.jugador}»).`; return; }
     ses = { token: j.token, yo: j.yo }; LS.set('ses', ses); LS.set('movil', $('#lmovil').value); LS.set('act', j.yo.jugador);
     $('#lpin').value = ''; $('#lerr').textContent = '';
     start();
@@ -594,7 +601,8 @@ $('#lform').addEventListener('submit', async e => {
 /* ---------- Arranque ---------- */
 function start() {
   $('#login').hidden = true; $('#app').hidden = false;
-  active = LS.get('act', mine()); if (!V[active]) active = mine();
+  if (ses) fixYo(ses.yo);
+  active = LS.get('act', mine()); if (!V[active]) active = mine(); if (!V[active]) active = 'ivan';
   if (!DEMO) { const c = LS.get('cache', null); if (c) { V = c.V; PINES = c.PINES || {}; ULT = c.ULT || []; } sync('Conectando…'); }
   else sync('Modo prueba: sin URL de Apps Script en config.js, se guarda solo en este móvil');
   route(); cargar(); flush();

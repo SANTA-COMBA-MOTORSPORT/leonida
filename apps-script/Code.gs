@@ -84,7 +84,7 @@ function usuarios() {
   const sh = SpreadsheetApp.getActive().getSheetByName(NOMBRES.usuarios);
   const v = sh.getDataRange().getValues().slice(1);
   return v.filter(r => r[0] && (r[5] === true || String(r[5]).toLowerCase() === 'true' || r[5] === 'TRUE' || r[5] === 'sí'))
-    .map(r => ({ nombre: String(r[0]), movil: normMovil(r[1]), pin: String(r[2]).trim(), jugador: String(r[3]).trim().toLowerCase(), rol: String(r[4]).trim().toLowerCase() }));
+    .map(r => ({ nombre: String(r[0]), movil: normMovil(r[1]), pin: String(r[2]).trim(), jugador: String(r[3]).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase(), rol: String(r[4]).trim().toLowerCase() }));
 }
 
 function login(movil, pin) {
