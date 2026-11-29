@@ -440,11 +440,11 @@ def integrate(sections, reqs, it, grp):
         w = [t for t in norm(re.sub(r'\(.*?\)', '', n)).split() if not re.fullmatch(r'\d{2}|19\d\d', t)]
         return ' '.join(w[1:] if w and w[0] in brands else w)
     vocab = sorted({core(i['n']) for g in vg if re.match(r'(vh\d|tuner_g)', g['id']) for i in g['items']} - {''}, key=len, reverse=True)
-    def model(n):
+    def models(n):
         c = ' ' + core(n) + ' '  # sin la marca: «Emperor Sultan» no debe casar con el modelo «Emperor» de Albany
-        for m in vocab:
-            if len(m) >= 3 and ' ' + m + ' ' in c: return m
-        return None
+        return [m for m in vocab if len(m) >= 3 and ' ' + m + ' ' in c]
+    def model(n):
+        ms = models(n); return ms[0] if ms else None
     donors = {}
     for i in sorted(allv, key=lambda i: (len(i['n']), i['n'])):
         if i.get('img'):
@@ -452,6 +452,7 @@ def integrate(sections, reqs, it, grp):
             if m and m not in donors: donors[m] = i
     for i in allv:
         if not i.get('img'):
-            m = model(i['n']); d = donors.get(m)
+            byname = {x['n']: x for x in allv if x.get('img')}
+            d = byname.get({'Annis Drifter Elegy': 'Annis Elegy (Drift)'}.get(i['n'], '')) or next((donors[m] for m in models(i['n']) if m in donors), None)
             if d: i['img2'] = d['img']; i['img2n'] = d['n']
     return POS, POI, svc, ALT

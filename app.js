@@ -651,7 +651,12 @@ function start() {
   route(); cargar(); flush();
   if (!LS.get('intro', 0)) showIntro();
 }
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  // cuando llega una versión nueva, recarga una vez sola (sin tener que cerrar y abrir dos veces)
+  const had = !!navigator.serviceWorker.controller; let rl = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !rl) { rl = true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
+}
 (async () => {
   try {
     const [d, p, l] = await Promise.all(['data.json', 'places.json', 'labels.json'].map(f => fetch(f).then(r => r.json())));
