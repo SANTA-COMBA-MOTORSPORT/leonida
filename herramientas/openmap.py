@@ -459,4 +459,46 @@ def integrate(sections, reqs, it, grp):
             byname = {x['n']: x for x in allv if x.get('img') in ESTUDIO}
             d = byname.get({'Annis Drifter Elegy': 'Annis Elegy (Drift)'}.get(i['n'], '')) or next((donors[m] for m in models(i['n']) if m in donors), None)
             if d: i['img2'] = d['img']; i['img2n'] = d['n']
+    # ---- Clase de cada vehículo (deportivo, superdeportivo, SUV…) según su modelo, para la pestaña Coches
+    mcls = {}
+    for g in vg:
+        if re.match(r'vh\d', g['id']):
+            c = re.sub(r'^Vehículos · | \(\d+\)$', '', g['t'])
+            for i in g['items']:
+                mcls.setdefault(core(i['n']), c)
+    EXTRA_CLS = {'infernus': 'Superdeportivos', 'cheetah': 'Superdeportivos', 'toros': 'SUV', 'banshee': 'Deportivos', 'comet': 'Deportivos',
+                 'elegy': 'Deportivos', 'sultan': 'Deportivos', 'futo': 'Deportivos', 'jester': 'Deportivos', 'coquette': 'Deportivos',
+                 'dominator': 'Muscle', 'gauntlet': 'Muscle', 'stallion': 'Muscle', 'phoenix': 'Muscle', 'ruiner': 'Muscle', 'vigero': 'Muscle',
+                 'dubsta': 'SUV', 'baller': 'SUV', 'cavalcade': 'SUV', 'caracara': 'Pickups', 'bison': 'Pickups', 'sandking': 'Pickups'}
+    for i in allv:
+        m = model(i['n']); c = mcls.get(m) if m else None
+        if not c:
+            nn = ' ' + norm(i['n']) + ' '
+            c = next((v for k, v in EXTRA_CLS.items() if ' ' + k + ' ' in nn), None)
+        if c: i['cls'] = c
+    # ---- Coche real en el que se inspira (foto libre de Wikipedia que la app carga sola) para los que siguen sin foto
+    REAL = {'futo': 'Toyota AE86', 'sentinel': 'BMW M3 (E30)', 'fr36': 'Nissan Skyline (V35)', 'feroci': 'Lexus GS', 'intruder': 'Infiniti Q45',
+            'schafter s': 'Mercedes-Benz C-Class (W205)', 'schafter v12': 'Mercedes-Benz E-Class (W212)', 'schafter': 'Mercedes-Benz E-Class',
+            'v str': 'Cadillac CTS-V', 'buffalo': 'Dodge Charger (LD)', 'tailgater s': 'Audi RS 3', 'tailgater': 'Audi A6', '8f drafter': 'Audi RS 5',
+            'lowline': 'Ford Taurus', 'landstalker': 'Lincoln Navigator', 'rebla': 'BMW X5', 'montagne': 'Ford Explorer', 'sugoi': 'Honda Civic Type R',
+            'greta': 'Volkswagen Jetta', 'animus': 'Audi A7', 'bogan': 'Chrysler Sebring', 'impaler': 'Chevrolet Impala', 'baller': 'Range Rover',
+            'granger': 'Chevrolet Suburban', 'bison': 'Ram pickup', 'rancher': 'Chevrolet K5 Blazer', 'patriot': 'Humvee', 'sandking': 'Ford Super Duty',
+            'bobcat': 'Chevrolet C/K', 'contender': 'Toyota Tundra', 'cavalcade': 'Cadillac Escalade', 'xls': 'Mercedes-Benz GL-Class',
+            'asterope': 'Toyota Camry', 'vigero': 'Chevrolet Camaro', 'jugular': 'Jaguar XE', 'infernus': 'Lamborghini Diablo', 'buccaneer': 'Buick Riviera',
+            'injection': 'Meyers Manx', 'raiden': 'Tesla Model S', 'windsor drop': 'Rolls-Royce Dawn', 'windsor': 'Rolls-Royce Wraith (2013)',
+            'gauntlet': 'Dodge Challenger', 'buzzard': 'MD Helicopters MH-6 Little Bird', 'supervolito': 'AgustaWestland AW109',
+            'valkyrie': 'Bell UH-1Y Venom', 'cargobob': 'Boeing CH-47 Chinook', 'rhino': 'M1 Abrams', 'burrito': 'Chevrolet Van', 'hermes': 'Mercury Eight',
+            'seashark': 'Personal watercraft', 'bmx': 'BMX bike', 'dubsta': 'Mercedes-Benz G-Class', 'tempesta': 'Lamborghini Huracán',
+            'stanier': 'Ford Crown Victoria', 'emperor': 'Cadillac Fleetwood', 'manana': 'Lincoln Continental Mark V', 'coquette': 'Chevrolet Corvette',
+            'banshee': 'Dodge Viper', 'comet': 'Porsche 911', 'sultan': 'Lexus IS', 'elegy': 'Nissan Skyline GT-R', 'penumbra': 'Mitsubishi Eclipse',
+            'blista': 'Honda CR-X', 'akane': 'Chevrolet Sonic', 'caracara': 'Ford F-150 Raptor', 'kamacho': 'Toyota Land Cruiser (J70)',
+            'mesa': 'Jeep Wrangler', 'walton': 'Datsun 620', 'yosemite': 'Chevrolet C/K', 'stallion': 'Ford Mustang (first generation)',
+            'dominator': 'Ford Mustang', 'phoenix': 'Pontiac Firebird', 'ruiner': 'Pontiac Firebird', 'chino': 'Lincoln Continental', 'vamos': 'Ford Torino',
+            'youga': 'Dodge Ram Van', 'slamvan': 'Chevrolet Advance Design', 'ganado': 'Ford Ranchero', 'picador': 'Chevrolet El Camino', 'vitello': 'Lamborghini Urus'}
+    rk = sorted(REAL, key=len, reverse=True)
+    for i in allv:
+        if not (i.get('img') or i.get('img2')):
+            nn = ' ' + ' '.join(t for t in norm(re.sub(r'\(.*?\)', '', i['n'])).split() if not re.fullmatch(r'\d{2}|19\d\d', t)) + ' '
+            k = next((k for k in rk if ' ' + k + ' ' in nn), None)
+            if k: i['wk'] = REAL[k]
     return POS, POI, svc, ALT

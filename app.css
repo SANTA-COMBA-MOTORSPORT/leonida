@@ -222,3 +222,5 @@ button.pri.sm{background:var(--ac);color:#fff;border:0;font-weight:700;cursor:po
 .ph .alt,.foto .alt{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.65);color:#fff;font:600 11px Inter,sans-serif;padding:3px 7px;border-radius:6px}
 .lb .altn{color:#ffd8a8;font-size:13px}
 .lnkb{background:none;border:0;color:#ffa8a8;text-decoration:underline;font:inherit;cursor:pointer;padding:0}
+.car .ph.wk{display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:12px;text-decoration:none;background:var(--line)}
+.car .ph.wk img{width:100%;height:100%;object-fit:cover}

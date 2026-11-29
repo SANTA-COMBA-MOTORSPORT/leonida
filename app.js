@@ -276,32 +276,83 @@ function feed() {
   return rows ? `<div class="feed"><h3>Últimos avances</h3>${rows}</div>` : '';
 }
 const CCATS = [
-  { g: 'veh_4x4_g', t: 'Todoterrenos y 4x4', k: 'todot', d: '4x4, pickups preparadas, buggies y quads' },
-  { g: 'veh_carr_g', t: 'De carreras', k: 'cocarr', d: 'Stock cars, circuito, derbi y motos de carreras' },
-  { g: 'veh_drift_g', t: 'Para drift', k: 'drift', d: 'Con sitio y admiten ruedas de drift' },
-  { g: 'tuner_g', t: 'Modelos con kit de drift', k: null, d: 'Los 37 Tuner: búscalos por la calle' },
-  { g: 'pedidos_g', t: 'Encargos de Moses y Randy', k: 'coche', d: 'Los que te piden para el taller' },
-  { g: 'especiales_g', t: 'Otros coches especiales', k: 'coche', d: 'Únicos, de colección y escondidos' },
-  { g: 'wyman_g', t: 'Piezas para restaurar', k: 'pieza', d: 'Piezas de los coches de Wyman' },
+  { id: 'c_super', t: 'Superdeportivos', cls: ['Hiperdeportivos', 'Superdeportivos'], d: 'Tempesta, Vitello, Emerus, Zorrusso, Thrax…', c: '#e03131', l: 'SD' },
+  { id: 'c_dep', t: 'Deportivos', cls: ['Deportivos'], d: 'Elegy, Comet, Banshee, Sultan, Coquette…', c: '#f76707', l: 'D' },
+  { id: 'c_muscle', t: 'Muscle', cls: ['Muscle'], d: 'Dominator, Gauntlet, Stallion, Phoenix…', c: '#c92a2a', l: 'M' },
+  { id: 'c_clas', t: 'Clásicos', cls: ['Deportivos clásicos', 'Clásicos'], d: 'Coches antiguos y de colección', c: '#a0522d', l: 'Cl' },
+  { id: 'veh_4x4_g', g: 'veh_4x4_g', t: 'Todoterrenos y 4x4', k: 'todot', d: '4x4, pickups preparadas, buggies y quads' },
+  { id: 'veh_carr_g', g: 'veh_carr_g', t: 'De carreras', k: 'cocarr', d: 'Stock cars, circuito, derbi y motos de carreras' },
+  { id: 'veh_drift_g', g: 'veh_drift_g', t: 'Para drift', k: 'drift', d: 'Con sitio y admiten ruedas de drift' },
+  { id: 'tuner_g', g: 'tuner_g', t: 'Modelos con kit de drift', k: null, d: 'Los 37 Tuner: búscalos por la calle' },
+  { id: 'c_suv', t: 'SUV y pickups', cls: ['SUV', 'Pickups', 'Todoterreno', 'Quads'], d: 'Dubsta, Baller, Caracara, Bison…', c: '#5f3dc4', l: 'SU' },
+  { id: 'c_ber', t: 'Berlinas, cupés y lujo', cls: ['Berlinas', 'Cupés', 'Lujo', 'Descapotables', 'Compactos', 'Eléctricos', 'Personalizados'], d: 'Schafter, Windsor, Asterope…', c: '#1971c2', l: 'B' },
+  { id: 'c_moto', t: 'Motos', cls: ['Motos'], d: 'Deportivas, choppers y de campo', c: '#2b8a3e', l: 'Mo' },
+  { id: 'c_aire', t: 'Aviones, helicópteros y barcos', cls: ['Helicópteros', 'Aviones', 'Drones'], d: 'Para volar o navegar', c: '#1098ad', l: 'Av' },
+  { id: 'c_trab', t: 'Furgonetas, camiones y de trabajo', cls: ['Furgonetas', 'Camiones', 'Industriales', 'Servicios', 'Autobuses', 'Policía y ejército', 'Remolques'], d: 'Vans, camiones, servicios', c: '#495057', l: 'T' },
+  { id: 'pedidos_g', g: 'pedidos_g', t: 'Encargos de Moses y Randy', k: 'coche', d: 'Los que te piden para el taller' },
+  { id: 'especiales_g', g: 'especiales_g', t: 'Otros coches especiales', k: 'coche', d: 'Únicos, de colección y escondidos' },
+  { id: 'wyman_g', g: 'wyman_g', t: 'Piezas para restaurar', k: 'pieza', d: 'Piezas de los coches de Wyman' },
 ];
-let ccat = LS.get('ccat', 'veh_4x4_g'), cmore = 40;
-const phr = it => !imgFile(it) ? 0 : imgAlt(it) ? 1 : it.fs ? 2 : 3;
+const CARG = /^(veh_|vh\d|especiales_g|pedidos_g)/;
+let ccat = LS.get('ccat2', 'c_super'), cmore = 40, ONLY = null, ONLYT = '';
+function catItems(c) {
+  if (c.g) return GR[c.g] ? GR[c.g].items : [];
+  // por clase: todos los vehículos de esa clase; si un modelo sale dos veces, se queda el que tiene sitio en el mapa
+  const by = new Map();
+  for (const g of D.sections.find(s => s.id === 'descubrimiento').groups.concat(GR.pedidos_g ? [GR.pedidos_g] : [])) {
+    if (!CARG.test(g.id)) continue;
+    for (const it of g.items) if (it.cls && c.cls.includes(it.cls)) {
+      const k = norm(it.n), o = by.get(k);
+      if (!o || (!pos(o.i) && pos(it.i))) by.set(k, it);
+    }
+  }
+  return [...by.values()];
+}
+const phr = it => !imgFile(it) ? (it.wk ? 0.5 : 0) : imgAlt(it) ? 1 : it.fs ? 2 : 3;
+const WK = LS.get('wkimg', {});
 function carCard(it) {
   const d = done(active, it), ps = pos(it.i), u = imgUrl(it), ed = canEdit(active);
-  return `<div class="car ${d ? 'done' : ''}" data-i="${it.i}">
-  ${u ? `<button class="ph" data-a="foto" aria-label="Ver foto de ${esc(it.n)}"><img src="${esc(u)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('nf')">${imgAlt(it) ? '<span class="alt">Otra versión</span>' : it.fs ? '<span class="alt">Foto del sitio</span>' : ''}</button>` : `<a class="ph nf" href="${gimg(it.n)}" target="_blank" rel="noopener"><span>Sin foto aquí<br><b>Buscar fotos ↗</b></span></a>`}
+  const ph = u ? `<button class="ph" data-a="foto" aria-label="Ver foto de ${esc(it.n)}"><img src="${esc(u)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('nf')">${imgAlt(it) ? '<span class="alt">Otra versión</span>' : it.fs ? '<span class="alt">Foto del sitio</span>' : ''}</button>`
+    : it.wk ? `<a class="ph wk" href="${gimg(it.n)}" target="_blank" rel="noopener" data-wk="${esc(it.wk)}">${WK[it.wk] ? `<img src="${esc(WK[it.wk])}" alt="" loading="lazy">` : '<span>Cargando foto…</span>'}<span class="alt">Coche real: ${esc(it.wk)}</span></a>`
+    : `<a class="ph nf" href="${gimg(it.n)}" target="_blank" rel="noopener"><span>Sin foto aquí<br><b>Buscar fotos ↗</b></span></a>`;
+  return `<div class="car ${d ? 'done' : ''}" data-i="${it.i}">${ph}
   <div class="cb"><div class="nm">${esc(it.n)}</div>${it.s ? `<div class="meta">${esc(it.s)}</div>` : ''}
   <div class="ca"><button class="ck2" data-a="t" aria-pressed="${d}" ${ed ? '' : 'disabled'}>${d ? '✓ Lo tengo' : 'Marcar'}</button>${ps ? `<button class="mapb" data-a="ver">Dónde está</button>` : ''}</div></div></div>`;
 }
+async function loadWk() {
+  // fotos libres de Wikipedia del coche real en el que se inspira cada modelo sin foto del juego
+  const els = [...document.querySelectorAll('[data-wk]')].filter(e => !e.querySelector('img'));
+  const want = [...new Set(els.map(e => e.dataset.wk))].filter(t => !(t in WK)).slice(0, 50);
+  if (want.length) {
+    try {
+      const r = await fetch('https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=pageimages&piprop=thumbnail&pithumbsize=480&redirects=1&titles=' + encodeURIComponent(want.join('|')));
+      const j = await r.json(), q = j.query || {}, back = {};
+      for (const t of want) back[t] = t;
+      for (const n of q.normalized || []) for (const t in back) if (back[t] === n.from) back[t] = n.to;
+      for (const n of q.redirects || []) for (const t in back) if (back[t] === n.from) back[t] = n.to;
+      const img = {}; for (const p of Object.values(q.pages || {})) if (p.thumbnail) img[p.title] = p.thumbnail.source;
+      for (const t of want) WK[t] = /^https:\/\/upload\.wikimedia\.org\//.test(img[back[t]] || '') ? img[back[t]] : '';
+      LS.set('wkimg', WK);
+    } catch (e) { return; }
+  }
+  for (const e of els) {
+    const u = WK[e.dataset.wk];
+    if (u) e.insertAdjacentHTML('afterbegin', `<img src="${esc(u)}" alt="" loading="lazy">`), e.querySelector('span:not(.alt)') && e.querySelector('span:not(.alt)').remove();
+    else if (e.dataset.wk in WK) { e.classList.add('nf'); const sp = e.querySelector('span:not(.alt)'); if (sp) sp.innerHTML = 'Sin foto aquí<br><b>Buscar fotos ↗</b>'; }
+  }
+}
 function viewCoches() {
-  if (!CCATS.some(c => c.g === ccat && GR[c.g])) ccat = CCATS.find(c => GR[c.g]).g;
-  const cur = CCATS.find(c => c.g === ccat), g = GR[ccat];
-  const list = g.items.filter(it => !hide || !done(active, it)).sort((a, b) => (phr(b) - phr(a)) || a.n.localeCompare(b.n));
-  const tabs = CCATS.filter(c => GR[c.g]).map(c => { const gg = GR[c.g], k = c.k && CATS.find(x => x.k === c.k);
-    return `<button class="cc" data-a="ccat" data-g="${c.g}" aria-pressed="${c.g === ccat}"><span class="mk two" style="--k:${k ? k.c : '#495057'}">${k ? k.l : 'K'}</span><b>${c.t}</b><small>${gdone(active, gg)}/${gg.items.length} · ${c.d}</small></button>`; }).join('');
+  let cur = CCATS.find(c => c.id === ccat && catItems(c).length) || CCATS[0];
+  ccat = cur.id;
+  const all = catItems(cur);
+  const list = all.filter(it => !hide || !done(active, it)).sort((a, b) => (!!pos(b.i) - !!pos(a.i)) || (phr(b) - phr(a)) || a.n.localeCompare(b.n));
+  const tabs = CCATS.map(c => { const its = catItems(c); if (!its.length) return ''; const k = c.k && CATS.find(x => x.k === c.k), col = k ? k.c : c.c || '#495057', l = k ? k.l : c.l || 'K';
+    return `<button class="cc" data-a="ccat" data-g="${c.id}" aria-pressed="${c.id === ccat}"><span class="mk two" style="--k:${col}">${l}</span><b>${c.t}</b><small>${its.filter(i => done(active, i)).length}/${its.length} · ${c.d}</small></button>`; }).join('');
+  const conSitio = all.filter(i => pos(i.i));
+  setTimeout(loadWk, 0);
   return `<h2>Coches</h2>${roNote()}<div class="ccats">${tabs}</div>
-  <div class="chead"><div><b>${esc(cur.t)}</b> <small>${list.length} ${hide ? 'pendientes' : 'en total'}</small></div>${cur.k && g.items.some(i => pos(i.i)) ? `<button class="pri sm" data-a="cmap" data-k="${cur.k}">Ver todos en el mapa</button>` : ''}</div>
-  ${g.note ? `<p class="note">${esc(g.note)}</p>` : ''}
+  <div class="chead"><div><b>${esc(cur.t)}</b> <small>${list.length} ${hide ? 'pendientes' : 'en total'} · ${conSitio.length} con sitio</small></div>${conSitio.length ? `<button class="pri sm" data-a="cmap" data-c="${cur.id}">Ver en el mapa</button>` : ''}</div>
+  ${cur.g && GR[cur.g].note ? `<p class="note">${esc(GR[cur.g].note)}</p>` : cur.cls ? '<p class="note">Primero los que tienen sitio en el mapa. Los demás son modelos que puedes encontrar por la calle: escanéalos con WAiNK.</p>' : ''}
   <div class="cars">${list.slice(0, cmore).map(carCard).join('') || '<p class="empty">Nada pendiente aquí.</p>'}</div>
   ${list.length > cmore ? `<p style="text-align:center"><button class="mapb" data-a="cmore">Ver ${Math.min(40, list.length - cmore)} más (quedan ${list.length - cmore})</button></p>` : ''}`;
 }
@@ -406,7 +457,8 @@ function drawMarkers() {
   for (const it of mapItems()) {
     const ps = pos(it.i); if (!ps) { if (canPlace(it)) sin++; continue; }
     const c = catOf(it.i), d = done(active, it);
-    if (isHid(c.k) || (onlyPend && d && it.i !== sel)) continue;
+    if (ONLY ? !ONLY.has(it.i) : isHid(c.k)) continue;
+    if ((onlyPend && d && it.i !== sel)) continue;
     const m = L.marker([ps.y, ps.x], { done: d, keyboard: false, title: it.n, icon: icon(it.i, it.i === sel ? 'sel' : '') });
     m.on('click', () => openSheet(it.i));
     markers[it.i] = m; list.push(m);
@@ -444,16 +496,16 @@ function paintMbar() {
   const cnt = {}; for (const c of CATS) cnt[c.k] = [0, 0];
   for (const it of mapItems()) { if (!pos(it.i)) continue; const k = catOf(it.i).k; cnt[k][1]++; if (done(active, it)) cnt[k][0]++; }
   const pc = {}; if (POI) for (const p of POI.poi) pc[p[0]] = (pc[p[0]] || 0) + 1;
-  $('#mbar').innerHTML = `<button class="pend" data-pend aria-pressed="${onlyPend}">Solo pendientes</button><button class="pend" data-all aria-pressed="${!FIL.size}">Todo</button>` +
+  $('#mbar').innerHTML = `<button class="pend" data-pend aria-pressed="${onlyPend}">Solo pendientes</button>${ONLY ? `<button class="pend" data-only aria-pressed="true">${esc(ONLYT)} ✕</button>` : ''}<button class="pend" data-all aria-pressed="${!FIL.size && !ONLY}">Todo</button>` +
     [...CATS.filter(c => FIL.has(c.k)), ...CATS.filter(c => !FIL.has(c.k))].filter(c => cnt[c.k][1]).map(c => `<button data-cat="${c.k}" aria-pressed="${FIL.has(c.k)}"><span class="mk ${c.l.length > 2 ? 'two three' : c.l.length > 1 ? 'two' : ''}" style="--k:${c.c};width:26px;height:26px;font-size:12px">${c.l}</span>${c.t} <em>${cnt[c.k][0]}/${cnt[c.k][1]}</em></button>`).join('') +
     Object.entries(POICAT).filter(([k]) => pc[k]).map(([k, v]) => `<button class="svc" data-poi="${k}" aria-pressed="${poiOn.has(k)}"><span class="mk poi" style="--k:${v[2]};width:24px;height:24px">${v[1]}</span>${v[0]} <em>${pc[k]}</em></button>`).join('');
 }
 $('#mbar').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.hasAttribute('data-pend')) { onlyPend = !onlyPend; LS.set('mpend', onlyPend); drawMarkers(); }
-  else if (b.hasAttribute('data-all')) { setFil([]); drawMarkers(); }
+  else if (b.hasAttribute('data-all') || b.hasAttribute('data-only')) { ONLY = null; setFil([]); drawMarkers(); }
   else if (b.dataset.poi) { const k = b.dataset.poi; poiOn.has(k) ? poiOn.delete(k) : poiOn.add(k); LS.set('mpoi', [...poiOn]); drawPois(); paintMbar(); }
-  else { const k = b.dataset.cat; FIL.has(k) ? FIL.delete(k) : FIL.add(k); setFil(FIL); drawMarkers(); if (FIL.size === 1 && FIL.has(k)) toast(`Solo ${CATS.find(c => c.k === k).t}. Toca otras para sumarlas o «Todo» para volver.`, true); }
+  else { ONLY = null; const k = b.dataset.cat; FIL.has(k) ? FIL.delete(k) : FIL.add(k); setFil(FIL); drawMarkers(); if (FIL.size === 1 && FIL.has(k)) toast(`Solo ${CATS.find(c => c.k === k).t}. Toca otras para sumarlas o «Todo» para volver.`, true); }
 });
 function openSheet(id) {
   const it = IT[id], ps = pos(id), c = catOf(id), d = done(active, it), ed = canEdit(active), op = pinfo(other());
@@ -515,6 +567,7 @@ function keepVisible(id) {
     if (pt.y > top - 30) map.panBy([0, pt.y - Math.max(110, top / 2)], { animate: true }); });
 }
 function focusItem(id) {
+  if (!markers[id] && ONLY && !ONLY.has(id)) { ONLY = null; drawMarkers(); }
   if (!markers[id]) { const c = catOf(id); if (isHid(c.k) || onlyPend) { if (FIL.size) FIL.add(c.k); else if (isHid(c.k)) FIL = new Set([c.k]); setFil(FIL); onlyPend = false; LS.set('mpend', false); drawMarkers(); } }
   const mm = markers[id]; if (!mm) return;
   cluster.zoomToShowLayer(mm, () => { map.setView(mm.getLatLng(), Math.max(map.getZoom(), 5)); openSheet(id); keepVisible(id); });
@@ -571,9 +624,9 @@ window.addEventListener('online', () => { if (Object.keys(pend).length || Object
 $('#view').addEventListener('click', e => {
   const r = e.target.closest('[data-a="ro-on"],[data-a="ro-off"]'); if (r) { editOther = r.dataset.a === 'ro-on'; render(); return; }
   const b = e.target.closest('[data-a]'); if (!b || b.dataset.a === 'v' || b.disabled) return;
-  if (b.dataset.a === 'ccat') { ccat = b.dataset.g; cmore = 40; LS.set('ccat', ccat); render(); $('.chead').scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
-  if (b.dataset.a === 'cmore') { cmore += 40; render(); return; }
-  if (b.dataset.a === 'cmap') { setFil([b.dataset.k]); stale = true; location.hash = 'mapa'; return; }
+  if (b.dataset.a === 'ccat') { ccat = b.dataset.g; cmore = 40; LS.set('ccat2', ccat); render(); $('.chead').scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+  if (b.dataset.a === 'cmore') { cmore += 40; render(); setTimeout(loadWk, 0); return; }
+  if (b.dataset.a === 'cmap') { const c = CCATS.find(x => x.id === b.dataset.c); ONLY = new Set(catItems(c).filter(i => pos(i.i)).map(i => i.i)); ONLYT = c.t; onlyPend = false; stale = true; location.hash = 'mapa'; return; }
   const row = b.closest('.it, .car'); if (!row) return;
   const id = row.dataset.i, it = IT[id];
   if (b.dataset.a === 'ver') { focusId = id; query = ''; $('#q').value = ''; location.hash === '#mapa' ? render() : location.hash = 'mapa'; return; }
