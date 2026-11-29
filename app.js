@@ -11,10 +11,11 @@ const IGN = 'https://www.ign.com/maps/gta-6/leonida';
 const MAPSEC = new Set(['golpes', 'coleccionables', 'extranos', 'actividades', 'descubrimiento', 'lugares']);
 const canPlace = it => !it.m && MAPSEC.has(ITSEC[it.i]) && !/^(vh\d|an\d|tuner_g)/.test(ITGRP[it.i] || '');
 const IMGB = 'https://raw.githubusercontent.com/fbritoferreira/gta6/HEAD/public/screenshots/';
+const imgUrl = it => it && typeof it.img === 'string' && /^[\w.-]+\.(webp|jpe?g|png)$/i.test(it.img) ? IMGB + encodeURIComponent(it.img) : '';
 const gimg = n => 'https://www.google.com/search?tbm=isch&q=' + encodeURIComponent('GTA 6 ' + n);
 function showPhoto(id) {
-  const it = IT[id]; if (!it || !it.img) return;
-  $('#lbi').src = IMGB + it.img; $('#lbi').alt = it.n; $('#lbt').innerHTML = `<b>${esc(it.n)}</b>${it.s ? ' · ' + esc(it.s) : ''}<br><small>Foto: Open GTA 6 Map (CC BY 4.0) · <a href="${gimg(it.n)}" target="_blank" rel="noopener">Más fotos ↗</a></small>`;
+  const it = IT[id], u = imgUrl(it); if (!u) return;
+  $('#lbi').src = u; $('#lbi').alt = it.n; $('#lbt').innerHTML = `<b>${esc(it.n)}</b>${it.s ? ' · ' + esc(it.s) : ''}<br><small>Foto: Open GTA 6 Map (CC BY 4.0) · <a href="${gimg(it.n)}" target="_blank" rel="noopener">Más fotos ↗</a></small>`;
   $('#lb').hidden = false;
 }
 function closePhoto() { $('#lb').hidden = true; $('#lbi').removeAttribute('src'); }
@@ -92,7 +93,8 @@ const fmt = (x, it) => it && it.$ ? nf.format(x) + ' $' : nf.format(x);
 const isOpen = id => { if (query) return true; if (id in tog) return tog[id]; if (id === 'din_done' || id === 'din_otros') return false; const g = GR[id]; return !(g && g.cl); };
 function reqVal(p, r) { let s = 0; for (const src of r.src) { const [k, id] = src.split(':'); if (k === 'g') s += gdone(p, GR[id]); else { const it = IT[id]; s += it.m ? Math.min(val(p, id), it.m) : val(p, id); } } return s; }
 function score(p) { let f = 0, d = 0, n = 0; for (const b of D.req) for (const r of b.reqs) { n++; const v = reqVal(p, r); f += Math.min(v / r.need, 1); if (v >= r.need) d++; } return { pct: Math.floor(f / n * 100), d, n }; }
-function secCount(p, s) { let a = 0, t = 0; for (const g of s.groups) for (const it of g.items) { t++; if (done(p, it)) a++; } return [a, t]; }
+const EXTRA = new Set(['botin_g', 'scoop_g', 'tuner_g', 'paracaidas_g']); // listas de ayuda: no suman en la pestaña
+function secCount(p, s) { let a = 0, t = 0; for (const g of s.groups) { if (EXTRA.has(g.id)) continue; for (const it of g.items) { t++; if (done(p, it)) a++; } } return [a, t]; }
 function catOf(id) { const g = ITGRP[id]; if (g && g.startsWith('x_')) return CATS.find(c => c.k === 'extra'); return CATIDX[g] || CATS[CATS.length - 1]; }
 function ago(ts) { const m = Math.round((Date.now() - ts) / 60000); if (m < 1) return 'ahora'; if (m < 60) return `hace ${m} min`; const h = Math.round(m / 60); if (h < 24) return `hace ${h} h`; const d = Math.round(h / 24); return d === 1 ? 'ayer' : `hace ${d} días`; }
 
@@ -149,7 +151,7 @@ async function flush() {
       const lote = keys.slice(i, i + 250), snap = {}; lote.forEach(k => snap[k] = pend[k]);
       const j = await api('guardar', { cambios: lote.map(k => { const [jugador, id] = k.split('|'); return { jugador, id, valor: snap[k] }; }) });
       for (const k of lote) if (pend[k] === snap[k]) delete pend[k];
-      if (j.rechazados && j.rechazados.length) toast(`${j.rechazados.length} cambio(s) no se guardaron: no eran de tu partida`, true);
+      if (j.rechazados && j.rechazados.length) toast(`${j.rechazados.length} cambio(s) no se guardaron (la hoja no te deja tocar esa partida)`, true);
     }
     for (const id of pins) { const v = pinPend[id]; await api('pin', v ? { id, x: v[0], y: v[1] } : { id, x: null, y: null }); if (pinPend[id] === v) delete pinPend[id]; }
     LS.set('pend', pend); LS.set('pinpend', pinPend);
@@ -164,15 +166,18 @@ async function flush() {
 }
 
 /* ---------- Cambios ---------- */
-let undo = [], tt;
+let undo = [], tt, LINKED = null;
 function setVal(id, x, msg, later) {
+  if (!LINKED) { LINKED = {}; for (const k in IT) if (IT[k].lk) (LINKED[IT[k].lk] = LINKED[IT[k].lk] || []).push(k); }
   if (!canEdit(active)) { toast(`Esta es la partida de ${pinfo(active).n}: solo puedes mirarla`, true); return; }
   const it = IT[id]; x = Math.max(0, Math.round(Number(x) || 0)); if (it.m) x = Math.min(x, it.m);
   const prev = val(active, id); if (prev === x) { render(); return; }
   const u = { p: active, id, prev };
   if (it.lk && IT[it.lk] && !it.m && (prev >= 1) !== (x >= 1)) { // cromo del mapa: suma o resta en su set
     const t = IT[it.lk], tp = val(active, it.lk); u.lk = { id: it.lk, prev: tp };
-    V[active] = { ...V[active], [it.lk]: Math.max(0, Math.min(t.m || 1e9, tp + (x >= 1 ? 1 : -1))) };
+    const still = (LINKED[it.lk] || []).filter(j => j !== id && val(active, j) >= 1).length;
+    const nv = x >= 1 ? tp + 1 : Math.max(still, tp - 1);
+    V[active] = { ...V[active], [it.lk]: Math.max(0, Math.min(t.m || 1e9, nv)) };
     if (!DEMO) pend[active + '|' + it.lk] = V[active][it.lk];
   }
   undo.push(u); if (undo.length > 80) undo.shift();
@@ -184,6 +189,7 @@ function hastaAqui(id) {
   const ids = D.sections.find(s => s.id === 'historia').groups.filter(g => /^cap\d$/.test(g.id)).flatMap(g => g.items.map(i => i.i));
   const upto = ids.slice(0, ids.indexOf(id) + 1).filter(i => !done(active, IT[i]));
   if (!upto.length) return;
+  if (upto.length > 3 && !confirm(`¿Marcar como hechas ${upto.length} misiones, hasta «${IT[id].n}»?`)) return;
   undo.push({ multi: upto.map(i => ({ p: active, id: i, prev: val(active, i) })) }); if (undo.length > 80) undo.shift();
   upto.forEach((i, k) => apply(active, i, 1, k < upto.length - 1));
   toast(`${upto.length} misiones marcadas hasta «${IT[id].n}»`);
@@ -221,7 +227,7 @@ function itemRow(it) {
   const p = active, o = other(), d = done(p, it), op = pinfo(o), ed = canEdit(p), ps = pos(it.i);
   const mb = ps ? `<button class="mapb" data-a="ver">Ver en mapa</button>` : (canPlace(it) ? `<button class="mapb" data-a="sit">Situar en mapa</button>` : '');
   const hu = /^cap\d$/.test(ITGRP[it.i] || '') && ed && !d ? `<button class="mapb" data-a="hasta">Hecho hasta aquí</button>` : '';
-  const ph = it.img ? `<button class="mapb" data-a="foto">Ver foto</button>` : (ITSEC[it.i] === 'descubrimiento' ? `<a class="mapb" href="${gimg(it.n)}" target="_blank" rel="noopener">Fotos ↗</a>` : '');
+  const ph = imgUrl(it) ? `<button class="mapb" data-a="foto">Ver foto</button>` : (ITSEC[it.i] === 'descubrimiento' ? `<a class="mapb" href="${gimg(it.n)}" target="_blank" rel="noopener">Fotos ↗</a>` : '');
   const meta = [it.s ? esc(it.s) : '', it.tk ? `<span class="badge tk">${money(it.tk)}</span>` : '', it.c ? `<span class="badge">${CN[it.c]}</span>` : '', it.p ? `<span class="badge p">Perdible: ${esc(it.p)}</span>` : '', mb, ph, hu].filter(Boolean).join(' ');
   const ov = it.m ? `${op.n} ${fmt(val(o, it.i), it)}` : (done(o, it) ? `${op.n} ✓` : `${op.n} —`);
   if (!it.m) return `<div class="it ${d ? 'done' : ''}" data-i="${it.i}"><button class="ck" data-a="t" aria-pressed="${d}" ${ed ? '' : 'disabled'} aria-label="Marcar ${esc(it.n)}">${CHK}</button>
@@ -241,7 +247,7 @@ function groupCard(g, items) {
   if (!op) LAZY[g.id] = items; else delete LAZY[g.id];
   return `<details class="g" data-g="${g.id}" ${op ? 'open' : ''}><summary><span class="gt">${esc(g.t)}</span><span class="gn">${a}/${tot}</span>
   <span class="duo">${PL.map(p => `<span title="${p.n}"><i style="width:${gdone(p.id, g) / tot * 100}%;background:${p.c}"></i></span>`).join('')}</span></summary>
-  ${g.note ? `<p class="note">${esc(g.note)}</p>` : ''}${MAPSEC.has(SECOF[g.id]) ? `<p class="note"><a href="${MAPL[g.id] || IGN}" target="_blank" rel="noopener">Abrir en otro mapa interactivo ↗</a></p>` : ''}
+  ${g.note ? `<p class="note">${esc(g.note)}</p>` : ''}${MAPSEC.has(SECOF[g.id]) && g.items.some(i => pos(i.i)) ? `<p class="note"><a href="${MAPL[g.id] || IGN}" target="_blank" rel="noopener">Abrir en otro mapa interactivo ↗</a></p>` : ''}
   ${op ? rowsOf(items) : '<div class="lazy"></div>'}</details>`;
 }
 const filt = items => items.filter(it => (!hide || !done(active, it)) && (!query || hit(it.n + ' ' + (it.s || '') + ' ' + (it.c ? CN[it.c] : ''), query)));
@@ -397,13 +403,14 @@ function paintMbar() {
   const cnt = {}; for (const c of CATS) cnt[c.k] = [0, 0];
   for (const it of mapItems()) { if (!pos(it.i)) continue; const k = catOf(it.i).k; cnt[k][1]++; if (done(active, it)) cnt[k][0]++; }
   const pc = {}; if (POI) for (const p of POI.poi) pc[p[0]] = (pc[p[0]] || 0) + 1;
-  $('#mbar').innerHTML = `<button class="pend" data-pend aria-pressed="${onlyPend}">Solo pendientes</button>` +
+  $('#mbar').innerHTML = `<button class="pend" data-pend aria-pressed="${onlyPend}">Solo pendientes</button><button class="pend" data-all>Ver todo</button><button class="pend" data-none>Quitar todo</button>` +
     CATS.filter(c => cnt[c.k][1]).map(c => `<button data-cat="${c.k}" aria-pressed="${!hidden.has(c.k)}"><span class="mk ${c.l.length > 2 ? 'two three' : c.l.length > 1 ? 'two' : ''}" style="--k:${c.c};width:26px;height:26px;font-size:12px">${c.l}</span>${c.t} <em>${cnt[c.k][0]}/${cnt[c.k][1]}</em></button>`).join('') +
     Object.entries(POICAT).filter(([k]) => pc[k]).map(([k, v]) => `<button class="svc" data-poi="${k}" aria-pressed="${poiOn.has(k)}"><span class="mk poi" style="--k:${v[2]};width:24px;height:24px">${v[1]}</span>${v[0]} <em>${pc[k]}</em></button>`).join('');
 }
 $('#mbar').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.hasAttribute('data-pend')) { onlyPend = !onlyPend; LS.set('mpend', onlyPend); drawMarkers(); }
+  else if (b.hasAttribute('data-all') || b.hasAttribute('data-none')) { hidden = new Set(b.hasAttribute('data-all') ? [] : CATS.map(c => c.k)); LS.set('mhide2', [...hidden]); drawMarkers(); }
   else if (b.dataset.poi) { const k = b.dataset.poi; poiOn.has(k) ? poiOn.delete(k) : poiOn.add(k); LS.set('mpoi', [...poiOn]); drawPois(); paintMbar(); }
   else { const k = b.dataset.cat; hidden.has(k) ? hidden.delete(k) : hidden.add(k); LS.set('mhide2', [...hidden]); drawMarkers(); }
 });
@@ -422,7 +429,7 @@ function openSheet(id) {
     ${it.m ? (ed ? counter(it, true) : '') : ''}
     <div class="acts">${ed && !it.m ? `<button class="pri" data-s="t">${d ? 'Desmarcar' : 'Marcar como hecho'}</button>` : ''}
     <button data-s="fix">${ps && ps.p === 'u' ? 'Mover posición' : 'Ajustar posición'}</button>${ps && ps.p === 'u' ? '<button data-s="del">Quitar mi posición</button>' : ''}<button data-s="list">Ver en la lista</button></div>
-    ${it.img ? `<button class="foto" data-s="foto" aria-label="Ampliar foto"><img src="${IMGB + it.img}" alt="${esc(it.n)}" loading="lazy" onerror="this.parentNode.hidden=true"></button>` : ''}
+    ${imgUrl(it) ? `<button class="foto" data-s="foto" aria-label="Ampliar foto"><img src="${esc(imgUrl(it))}" alt="${esc(it.n)}" loading="lazy" onerror="this.parentNode.hidden=true"></button>` : ''}
     <div class="ext"><a href="${gimg(it.n)}" target="_blank" rel="noopener">Fotos en Google ↗</a><a href="${IGN}" target="_blank" rel="noopener">Ver en IGN ↗</a><a href="${MAPL[ITGRP[id]] || 'https://www.gtabase.com/gta-6/map/'}" target="_blank" rel="noopener">Ver en GTABase ↗</a><span>Busca «${esc(it.n)}» en su buscador</span>${ps && ps.p === 'u' ? '<button class="lnk" data-s="exp">Copiar las posiciones que habéis fijado ↗</button>' : ''}</div>
     ${ed ? '' : `<p class="meta" style="margin:8px 0 0">Estás viendo la partida de ${me.n}.</p>`}`;
   $('#sheet').dataset.id = id; $('#sheet').hidden = false;
@@ -460,10 +467,16 @@ function startPlacing(id, keep) {
   $('#sheet').dataset.id = id; $('#sheet').hidden = false;
 }
 function stopPlacing() { placing = null; $('#cross').hidden = true; closeSheet(); }
+function keepVisible(id) {
+  // si la ficha tapa el punto, sube el mapa lo justo para verlo por encima
+  requestAnimationFrame(() => { const mm = markers[id], sh = $('#sheet'); if (!mm || !map || sh.hidden) return;
+    const pt = map.latLngToContainerPoint(mm.getLatLng()), top = sh.getBoundingClientRect().top - $('#map').getBoundingClientRect().top;
+    if (pt.y > top - 30) map.panBy([0, pt.y - Math.max(110, top / 2)], { animate: true }); });
+}
 function focusItem(id) {
   if (!markers[id]) { const c = catOf(id); if (hidden.has(c.k) || onlyPend) { hidden.delete(c.k); onlyPend = false; LS.set('mhide2', [...hidden]); LS.set('mpend', false); drawMarkers(); } }
   const mm = markers[id]; if (!mm) return;
-  cluster.zoomToShowLayer(mm, () => { map.setView(mm.getLatLng(), Math.max(map.getZoom(), 5)); openSheet(id); });
+  cluster.zoomToShowLayer(mm, () => { map.setView(mm.getLatLng(), Math.max(map.getZoom(), 5)); openSheet(id); keepVisible(id); });
 }
 // Buscador del mapa: cosas con posición, servicios y nombres de zonas
 $('#mq').addEventListener('input', e => {
@@ -507,6 +520,8 @@ $('#mexp').addEventListener('click', exportPins);
 $('#lb').addEventListener('click', e => { if (!e.target.closest('a')) closePhoto(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#lb').hidden) closePhoto(); });
 
+window.addEventListener('online', () => { if (Object.keys(pend).length || Object.keys(pinPend).length) { retryMs = 0; flush(); } });
+
 /* ---------- Eventos ---------- */
 $('#view').addEventListener('click', e => {
   const r = e.target.closest('[data-a="ro-on"],[data-a="ro-off"]'); if (r) { editOther = r.dataset.a === 'ro-on'; render(); return; }
@@ -530,7 +545,8 @@ $('#view').addEventListener('toggle', e => {
 $('#view').addEventListener('toggle', e => { const g = e.target.dataset && e.target.dataset.g; if (!g || query) return; tog[g] = e.target.open; LS.set('tog', tog); }, true);
 $('#players').addEventListener('click', e => { const b = e.target.closest('.pl'); if (!b) return; active = b.dataset.p; stale = true; editOther = false; LS.set('act', active); if (DEMO) { ses.yo.jugador = active; ses.yo.nombre = pinfo(active).n; } render(); });
 $('#who').addEventListener('click', e => { if (e.target.id === 'out') salir(); if (e.target.id === 'helpb') showIntro(); });
-$('#q').addEventListener('input', e => { query = norm(e.target.value.trim()); render(); });
+let qt = 0;
+$('#q').addEventListener('input', e => { clearTimeout(qt); qt = setTimeout(() => { const q = norm(e.target.value.trim()); const nq = q.length >= 2 ? q : ''; if (nq !== query) { query = nq; render(); } }, 180); });
 $('#hide').checked = hide; $('#hide').addEventListener('change', e => { hide = e.target.checked; LS.set('hide', hide); render(); });
 function route() {
   const h = location.hash.slice(1);

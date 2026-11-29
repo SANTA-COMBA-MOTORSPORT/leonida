@@ -94,14 +94,23 @@ function login(movil, pin) {
   lock.waitLock(10000);
   try {
     const cache = CacheService.getScriptCache(), props = PropertiesService.getScriptProperties();
-    const k = 'fallos_' + m, kd = 'dia_' + m + '_' + Utilities.formatDate(new Date(), 'Europe/Madrid', 'yyyyMMdd');
-    const fallos = Number(cache.get(k) || 0), delDia = Number(props.getProperty(kd) || 0);
-    if (delDia >= 15) return { ok: false, error: 'login', mensaje: 'Demasiados intentos hoy. Prueba mañana o pide a Iván que mire la hoja.' };
-    if (fallos >= 5) return { ok: false, error: 'login', mensaje: 'Demasiados intentos. Espera 10 minutos.' };
-    const u = usuarios().find(x => x.movil === m && x.pin === String(pin).trim());
-    if (!u) { cache.put(k, String(fallos + 1), 600); props.setProperty(kd, String(delDia + 1)); return { ok: false, error: 'login', mensaje: 'Móvil o PIN incorrectos' }; }
+    const hoy = Utilities.formatDate(new Date(), 'Europe/Madrid', 'yyyyMMdd');
+    const k = 'fallos_' + m, kd = 'dia_' + m + '_' + hoy;
+    const fallos = Number(cache.get(k) || 0), delDia = Number(props.getProperty(kd) || 0), todos = Number(cache.get('fallos_todos') || 0);
+    if (delDia >= 15) return { ok: false, error: 'login', mensaje: 'Demasiados intentos hoy con este móvil. Vuelve a probar mañana.' };
+    if (fallos >= 5 || todos >= 30) return { ok: false, error: 'login', mensaje: 'Demasiados intentos. Espera 10 minutos.' };
+    const us = usuarios(), conocido = us.some(x => x.movil === m);
+    const u = us.find(x => x.movil === m && x.pin === String(pin).trim());
+    if (!u) {
+      cache.put(k, String(fallos + 1), 600); cache.put('fallos_todos', String(todos + 1), 600);
+      if (conocido) { // solo se apuntan en la hoja de propiedades los móviles que existen: no crece sin límite
+        Object.keys(props.getProperties()).forEach(x => { if (x.indexOf('dia_') === 0 && x.slice(-8) !== hoy) props.deleteProperty(x); });
+        props.setProperty(kd, String(delDia + 1));
+      }
+      return { ok: false, error: 'login', mensaje: 'Móvil o PIN incorrectos' };
+    }
     cache.remove(k);
-    return { ok: true, token: firmar(m), yo: publico(u) };
+    return { ok: true, token: firmar(m, u.pin), yo: publico(u) };
   } finally {
     lock.releaseLock();
   }
@@ -109,10 +118,10 @@ function login(movil, pin) {
 
 function publico(u) { return { nombre: u.nombre, jugador: u.jugador, rol: u.rol }; }
 
-function firmar(movil) {
+function firmar(movil, pin) {
   const exp = Date.now() + DIAS_TOKEN * 864e5;
   const base = movil + '.' + exp;
-  return base + '.' + sello(base);
+  return base + '.' + sello(base + '.' + pin); // si cambias el PIN en la hoja, las sesiones abiertas caducan
 }
 
 function sello(base) {
@@ -124,10 +133,9 @@ function sello(base) {
 function verificar(token) {
   const t = String(token || '').split('.');
   if (t.length !== 3) return null;
-  const base = t[0] + '.' + t[1];
-  if (sello(base) !== t[2] || Number(t[1]) < Date.now()) return null;
   const u = usuarios().find(x => x.movil === t[0]);
-  return u ? u : null;
+  if (!u || Number(t[1]) < Date.now() || sello(t[0] + '.' + t[1] + '.' + u.pin) !== t[2]) return null;
+  return u;
 }
 
 /* ---------- Datos ---------- */

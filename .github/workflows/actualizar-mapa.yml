@@ -48,6 +48,20 @@ jobs:
           print('posiciones exactas antes', antes, 'ahora', ahora)
           assert items > 2000 and exact > 1500 and len(d['req'][0]['reqs']) == 12
           assert ahora >= antes * 0.97, 'Se perderían posiciones exactas: no se publica'
+          import re
+          its = [i for s in d['sections'] for g in s['groups'] for i in g['items']]
+          ids = [i['i'] for i in its]; IDS = set(ids)
+          gids = {g['id'] for s in d['sections'] for g in s['groups']}
+          assert len(ids) == len(IDS), 'Hay ids repetidos'
+          assert all(re.fullmatch(r'[A-Za-z0-9_]{1,32}', i) for i in ids), 'Hay ids que la hoja rechazaría'
+          assert all(re.fullmatch(r'[\w.-]+\.(webp|jpe?g|png)', i['img'], re.I) for i in its if 'img' in i), 'Nombre de foto raro'
+          assert all(i['lk'] in IDS for i in its if 'lk' in i), 'Contador enlazado que no existe'
+          for b in d['req']:
+              for r in b['reqs']:
+                  for src in r['src']:
+                      k, x = src.split(':'); assert (x in gids) if k == 'g' else (x in IDS), 'Requisito roto: ' + src
+          assert all(k in IDS for k in p), 'Posición de algo que no existe'
+          print('comprobaciones OK')
           PY
       - name: Publicar si hay cambios
         run: |

@@ -48,9 +48,17 @@ def kind(k, t=None):
 AREA_ES = {None: '', 'None': ''}
 
 
+ZONAS = [(n, v[0], v[1]) for n, v in json.load(open(os.path.join(HERE, 'zonas.json'))).items()]
+
+
 def where(u):
     a = u.get('area')
-    return '' if a in (None, 'None') else a
+    if a not in (None, 'None', ''):
+        return a
+    # sin barrio en los datos: el barrio conocido más cercano, para distinguir puntos con el mismo nombre
+    x, y = gxy(u)
+    n, d = min(((z, (zx - x) ** 2 + (zy - y) ** 2) for z, zx, zy in ZONAS), key=lambda t: t[1])
+    return 'cerca de ' + n if d < 1800 ** 2 else ''
 
 
 def integrate(sections, reqs, it, grp):
@@ -181,7 +189,8 @@ def integrate(sections, reqs, it, grp):
         items = []
         for u in us:
             i = it(oid(u), name(u) if name else u['name'], sub(u) if sub else where(u))
-            if u.get('screenshot'): i['img'] = re.sub(r'^screenshots/', '', u['screenshot'])
+            f = re.sub(r'^screenshots/', '', u.get('screenshot') or '')
+            if re.fullmatch(r'[\w.-]+\.(webp|jpe?g|png)', f, re.I): i['img'] = f
             items.append(i); place(i['i'], u)
         g = grp(gid, f"{title} ({len(items)})", items, note)
         if cl: g['cl'] = 1
@@ -286,13 +295,15 @@ def integrate(sections, reqs, it, grp):
     col = S['coleccionables']['groups']
     cardset = {norm(i['n']).replace('the ', ''): i['i'] for i in G['cromos']['items']}
     def card_link(u):
-        t = norm(u['type'].replace(' card', '').replace('card-', '').replace('-', ' '))
-        t = t.replace('americas', 'america s').replace('legends of ratface', 'legends of ratface').replace('right wing', 'right wing america s hero').replace('ed comics', 'ed comics universe')
-        for k, v in cardset.items():
-            if t == k or t in k or k in t:
-                return v
+        for raw in (u['type'], u['name'].split(' card')[0] if ' card' in u['name'].lower() else ''):
+            t = norm(raw.replace(' card', '').replace('card-', '').replace('-', ' '))
+            if not t or t == 'collectible': continue
+            t = re.sub(r'^americas', 'america s', t).replace('right wing america s hero', 'right wing').replace('right wing', 'right wing america s hero').replace('ed comics universe', 'ed comics').replace('ed comics', 'ed comics universe')
+            for k, v in cardset.items():
+                if t == k or t in k or k in t:
+                    return v
         return None
-    cards = sorted(kind('card'), key=lambda u: (u['type'], u['name']))
+    cards = sorted([u for u in kind('card') if not re.search(r'loot box', u['name'], re.I)], key=lambda u: (u['type'], u['name']))
     cg = newgroup('cromos_mapa', 'Cromos en el mapa', cards, sub=lambda u: re.sub(r' card$', '', u['type']).replace('card-', '').replace('-', ' ').title() + (' · ' + where(u) if where(u) else ''),
                   note='Al marcar uno en el mapa se suma solo al contador de su set.')
     for i, u in zip(cg['items'], cards):
@@ -306,13 +317,18 @@ def integrate(sections, reqs, it, grp):
     pl = sorted(kind('playlist'), key=lambda u: u['name'])
     G['expl']['items'] = [i for i in G['expl']['items'] if i['i'] != 'playlists']
     col.append(newgroup('playlists_g', 'Listas de reproducción: partes', pl, cl=False, note='Son 2 listas (The Sniper of La Perle y The Vault Radio) repartidas en 7 partes.'))
-    col.append(newgroup('paquetes_g', 'Paquetes ocultos', sorted(kind('package'), key=lambda u: u['name']), note='Extras: no cuentan para el 100%.'))
+    isfl = lambda u: re.search(r'cocaine flamingo|flamenco', u['name'], re.I) is not None
+    col.append(newgroup('paquetes_g', 'Paquetes ocultos', sorted([u for u in kind('package') if not isfl(u)], key=lambda u: u['name']), note='Extras: no cuentan para el 100%.'))
     col.append(newgroup('meteoritos_g', 'Meteoritos', kind('meteorite'), sub=lambda u: where(u) or 'Fragmento de meteorito', note='Extras: no cuentan para el 100%.'))
     col.append(newgroup('botellas_g', 'Mensajes en botella', sorted(kind('bottle'), key=lambda u: num(u))))
     col.append(newgroup('sucesos_g', 'Sucesos aleatorios', sorted(kind('event'), key=lambda u: u['name'])))
     col.append(newgroup('armas_g2', 'Armas especiales', sorted(kind('weapon'), key=lambda u: u['name'])))
     # flamencos con sitio: cada uno suma al contador de flamencos
-    fl = newgroup('flamencos_mapa', 'Flamencos de cocaína en el mapa', sorted(kind('flamingo'), key=lambda u: u['name']),
+    fls = kind('flamingo')
+    for u in [u for u in kind('package') if isfl(u)]:
+        x, y = gxy(u)
+        if all((x - a) ** 2 + (y - b) ** 2 > 60 ** 2 for a, b in map(gxy, fls)): fls.append(u)
+    fl = newgroup('flamencos_mapa', 'Flamencos de cocaína en el mapa', sorted(fls, key=lambda u: (where(u), u['name'])),
                   name=lambda u: u['name'].replace('Cocaine Flamingo', 'Flamenco').replace('Flamenco: ', 'Flamenco · '),
                   note='Al marcar uno se suma solo al contador de flamencos.')
     for i in fl['items']: i['lk'] = 'flamencos'
@@ -357,7 +373,7 @@ def integrate(sections, reqs, it, grp):
     br = newgroup('puentes_g', 'Acrobacias · Bajo puentes', sorted(kind('bridge'), key=lambda u: u['name']), name=lambda u: u['name'].replace('Under the Bridge: ', ''))
     kf = newgroup('cuchillo_g', 'Acrobacias · Vuelos a cuchillo', sorted(kind('knife'), key=lambda u: u['name']))
     bj = newgroup('base_g', 'Acrobacias · Saltos base', sorted(kind('basejump', 'BASE jump'), key=lambda u: u['name']))
-    pc = newgroup('paracaidas_g', 'Paracaídas para coger', sorted(kind('basejump', 'Parachuting'), key=lambda u: u['name']), name=lambda u: u['name'].replace('Parachute', 'Paracaídas'))
+    pc = newgroup('paracaidas_g', 'Paracaídas para coger', sorted(kind('basejump', 'Parachuting'), key=lambda u: u['name']), name=lambda u: u['name'].replace('Parachutes', 'Paracaídas').replace('Parachute', 'Paracaídas'))
     rg = newgroup('galerias_g', 'Galerías de tiro', sorted(kind('range'), key=lambda u: u['name']), note='Hacen falta los 42 oros: apúntalos en el contador de Actividades.')
     ar = newgroup('arcades_g', 'Máquinas arcade', sorted(kind('arcade', 'Arcade'), key=lambda u: u['name']))
     po = newgroup('billar_g', 'Mesas de billar', sorted(kind('arcade', 'Pool'), key=lambda u: u['name']))

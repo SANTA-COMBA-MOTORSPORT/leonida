@@ -85,7 +85,7 @@ summary .duo{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax
 .mapwrap{position:relative;height:min(78vh,820px);min-height:420px;border-radius:18px;overflow:hidden;border:2px solid var(--line);background:#2f90b0}
 .mapwrap.full{position:fixed;inset:0;height:auto;min-height:0;border-radius:0;border:0;z-index:1500}
 #map{position:absolute;inset:0;background:#2f90b0}
-.mtop{position:absolute;left:0;right:0;top:0;z-index:1000;padding:10px 10px 0;pointer-events:none;background:linear-gradient(180deg,rgba(23,13,18,.45),rgba(23,13,18,0))}
+.mtop{position:absolute;left:0;right:0;top:0;z-index:1150;padding:10px 10px 0;pointer-events:none;background:linear-gradient(180deg,rgba(23,13,18,.45),rgba(23,13,18,0))}
 .mapwrap.full .mtop{padding-top:calc(10px + env(safe-area-inset-top))}
 .mtop>*{pointer-events:auto}
 .msearch{position:relative;max-width:520px}
