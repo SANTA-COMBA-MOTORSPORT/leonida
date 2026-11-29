@@ -232,9 +232,12 @@ def integrate(sections, reqs, it, grp):
         return m.group(1).strip() if m else ''
     def vtxt(u): return u['name'] + ' ' + (u.get('description') or '')
     def is_drift(u): return re.search(r'drift', vtxt(u), re.I) is not None
+    VAN = r'youga|burrito|rumpo|boxville|journey|moocher|speedo|pony|bison|walton|bobcat|slamvan|sovereign|nightblade|bobber|caddy|boomazoom'
     def is_race(u):
+        if re.search(VAN, u['name'], re.I): return False  # furgonetas, autocaravanas y choppers de la serie DriveShaft no son de carreras
+        d = re.sub(r'(near|at|by|behind|outside|found|discovered|parked)[^.;]*(raceway|speedway)', '', vtxt(u), flags=re.I)  # «cerca del circuito» no cuenta
         return vset(u) in ('Stock Car', 'Street Racer', 'Race Bikes', 'Demolition Derby', 'DriveShaft Famous') or \
-            re.search(r'racing|raceway|race car|rally|speedway|derby|track[- ]ready|track racing|track livery|dirt track', vtxt(u), re.I) is not None
+            re.search(r'racing|race car|rally|derby|track[- ]ready|track racing|track livery|dirt track', d, re.I) is not None
     OFF = r'off.?road|4x4|lifted|monster truck|mudder|all.terrain|buggy|big wheels|large tires|\b(rancher|bison|sandking|kamacho|mesa|rebel|caracara|verus|hellion|walton|yosemite|terminus|liberator|reclaimer|dubsta|mammoth patriot|patriot \'92|bf injection|dune|blazer|outlaw|winky|crusader|riata|everon|brawler|trophy truck|sandstorm|marshall)\b'
     NOCAR = r'boomazoom|airboat|boat|sea sparrow|squalo|jet ?ski|seashark|plane|heli|phantom|bobber|fcr|sanchez|manchez|esskey|bati|double-t|alvino|enduro|hakuchou|daemon|faggio|pcj|ruffian|akuma|hexer|chopper|scooter|bmx|bicycle|bike|caddy'
     def is_off(u):
@@ -288,7 +291,7 @@ def integrate(sections, reqs, it, grp):
         newgroup('veh_4x4_g', 'Para robar · Todoterrenos y 4x4', v_off, sub=vinfo, cl=False,
                  note='4x4, pickups preparadas, buggies y coches de barro con su sitio exacto. En cada uno pone si lleva localizador o necesita el clonador de llaves.'),
         newgroup('veh_carr_g', 'Para robar · De carreras', v_race, sub=vinfo, cl=False,
-                 note='Stock cars, coches de circuito, derbi de demolición y motos de carreras.'),
+                 note='Stock cars, coches de circuito, derbi de demolición y motos de carreras. Las piezas de carreras (ruedas de rally, drag y circuito) se ponen en Whisler Motorsport, en Kelly.'),
         newgroup('veh_drift_g', 'Para robar · Para drift', v_drift, sub=vinfo, cl=False,
                  note='Coches especiales con sitio que admiten ruedas de drift en Vice Auto Customs (Tuner). El Annis Drifter Elegy ya viene preparado y está en un garaje del circuito de Gellhorn.'),
         tun,

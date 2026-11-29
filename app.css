@@ -224,3 +224,5 @@ button.pri.sm{background:var(--ac);color:#fff;border:0;font-weight:700;cursor:po
 .lnkb{background:none;border:0;color:#ffa8a8;text-decoration:underline;font:inherit;cursor:pointer;padding:0}
 .car .ph.wk{display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:12px;text-decoration:none;background:var(--line)}
 .car .ph.wk img{width:100%;height:100%;object-fit:cover}
+.tall{margin:0 0 14px}.tt{width:100%;border-collapse:collapse;font-size:13px;margin:4px 0 8px}
+.tt th,.tt td{text-align:left;padding:6px 8px;border-top:1px solid var(--line);vertical-align:top}.tt th{color:var(--mute);font-weight:600}

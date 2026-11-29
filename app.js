@@ -341,6 +341,15 @@ async function loadWk() {
     else if (e.dataset.wk in WK) { e.classList.add('nf'); const sp = e.querySelector('span:not(.alt)'); if (sp) sp.innerHTML = 'Sin foto aquí<br><b>Buscar fotos ↗</b>'; }
   }
 }
+const TALLERES = `<details class="g tall"><summary><span class="gt">¿Dónde se pone cada kit? Los 14 talleres</span></summary>
+  <p class="note">Cada taller tiene su especialidad: lleva allí el coche de ese tipo para ver todas sus piezas. Para saber la especialidad de un coche, escanéalo con WAiNK o mírala abajo a la derecha al conducirlo. Puedes buscar cada taller por su nombre en el buscador del mapa.</p>
+  <table class="tt"><tr><th>Taller</th><th>Especialidad</th><th>Zona</th></tr>${[
+    ['Whisler Motorsport', 'Coches de carreras (ruedas de rally, drag y circuito)', 'Kelly'], ['Vice Auto Customs', 'Tuner: ruedas y kit de drift, kits de carreras callejeras', 'Vice-Dale'],
+    ['Wasteland Off-Road', 'Todoterrenos', 'Kelly'], ['Dirt Merchants', 'Motos de campo', 'Kelly'], ['Two Wheel Fury Motorsport', 'Motos deportivas', 'Vice-Dale'],
+    ['Euroform Automotive', 'Coches de lujo', 'Vice-Dale'], ['Capri Classic', 'Muscle', 'Mariana'], ['Coastal Auto Care', 'Retro', 'Mariana'],
+    ['Stockyard Speedshop', 'Hot rods', 'Vice-Dale'], ['Lowballers Customs', 'Lowriders', 'Vice-Dale'], ['Vice Vinyl', 'Vinilos', 'Vice-Dale'],
+    ['Ledford Motorcycle Workshop', 'Choppers y motos clásicas', 'Lummox'], ['Rideout Customs', 'Donks (Edición Ultimate)', 'Vice-Dale'],
+    ['One-Eyed Willie\'s', 'Todoterreno y vinilos pintados a mano (Edición Ultimate)', '—']].map(r => `<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</table></details>`;
 function viewCoches() {
   let cur = CCATS.find(c => c.id === ccat && catItems(c).length) || CCATS[0];
   ccat = cur.id;
@@ -350,7 +359,7 @@ function viewCoches() {
     return `<button class="cc" data-a="ccat" data-g="${c.id}" aria-pressed="${c.id === ccat}"><span class="mk two" style="--k:${col}">${l}</span><b>${c.t}</b><small>${its.filter(i => done(active, i)).length}/${its.length} · ${c.d}</small></button>`; }).join('');
   const conSitio = all.filter(i => pos(i.i));
   setTimeout(loadWk, 0);
-  return `<h2>Coches</h2>${roNote()}<div class="ccats">${tabs}</div>
+  return `<h2>Coches</h2>${roNote()}<div class="ccats">${tabs}</div>${TALLERES}
   <div class="chead"><div><b>${esc(cur.t)}</b> <small>${list.length} ${hide ? 'pendientes' : 'en total'} · ${conSitio.length} con sitio</small></div>${conSitio.length ? `<button class="pri sm" data-a="cmap" data-c="${cur.id}">Ver en el mapa</button>` : ''}</div>
   ${cur.g && GR[cur.g].note ? `<p class="note">${esc(GR[cur.g].note)}</p>` : cur.cls ? '<p class="note">Primero los que tienen sitio en el mapa. Los demás son modelos que puedes encontrar por la calle: escanéalos con WAiNK.</p>' : ''}
   <div class="cars">${list.slice(0, cmore).map(carCard).join('') || '<p class="empty">Nada pendiente aquí.</p>'}</div>
