@@ -1,5 +1,5 @@
 // Leonida al 100%: abre sin conexión. Sirve lo guardado al momento y se actualiza por detrás.
-const CACHE = 'leonida-20261206', TILES = 'leonida-tiles-v1'; // las teselas van aparte: no se borran al actualizar datos
+const CACHE = 'leonida-20261207', TILES = 'leonida-tiles-v1'; // las teselas van aparte: no se borran al actualizar datos
 const BASE = ['./', 'index.html', 'app.js', 'app.css', 'config.js', 'data.json', 'places.json', 'labels.json', 'pois.json', 'manifest.webmanifest', 'icon.svg', 'icon-192.png',
   'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/leaflet.markercluster.js', 'vendor/MarkerCluster.css'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASE.map(u => new Request(u, { cache: 'reload' })))  /* sin pasar por la caché del navegador: siempre la versión recién publicada */).then(() => self.skipWaiting())); });
